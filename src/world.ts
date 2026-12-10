@@ -156,6 +156,7 @@ interface FlagDef {
 export interface WorldHandles {
   gradientMap: THREE.DataTexture;
   finishTape: THREE.Mesh;
+  findNearestHold(x: number, y: number, maxDist: number, out: THREE.Vector3): boolean;
   updateSunFocus(focusY: number): void;
   update(dt: number, elapsed: number): void;
 }
@@ -330,38 +331,54 @@ export async function buildWorld(
   const holdTransforms: Array<{
     x: number;
     y: number;
+    z: number;
     sx: number;
     sy: number;
     rz: number;
     colorHex: number;
   }> = [];
 
-  for (let y = 1.2; y < CLIFF_CONSTANTS.SUMMIT_HEIGHT - 0.8; y += 1.05) {
-    const count = 3 + Math.floor(rand() * 2);
+  for (let y = 0.85; y < CLIFF_CONSTANTS.SUMMIT_HEIGHT - 0.6; y += 0.82) {
+    const count = 4 + Math.floor(rand() * 2);
     for (let i = 0; i < count; i++) {
+      // Spread holds evenly across lanes with natural jitter so climbers always have reachable holds
+      const laneT = (i + 0.15 + rand() * 0.7) / count;
+      const hx = (laneT * 2 - 1) * CLIFF_CONSTANTS.HALF_PLAY_WIDTH;
+      const hy = y + (rand() - 0.5) * 0.36;
       holdTransforms.push({
-        x: (rand() * 2 - 1) * CLIFF_CONSTANTS.HALF_PLAY_WIDTH,
-        y: y + (rand() - 0.5) * 0.45,
-        sx: 1.1 + rand() * 0.5,
-        sy: 0.65 + rand() * 0.4,
-        rz: (rand() - 0.5) * 1.2,
+        x: hx,
+        y: hy,
+        z: 0.06,
+        sx: 1.05 + rand() * 0.45,
+        sy: 0.62 + rand() * 0.38,
+        rz: (rand() - 0.5) * 1.1,
         colorHex: holdColors[Math.floor(rand() * holdColors.length)],
       });
     }
   }
+
+  // Spatial Y buckets (1m per bucket) for O(1) zero-allocation nearest-hold lookups
+  const holdBucketCount = Math.ceil(CLIFF_CONSTANTS.SUMMIT_HEIGHT) + 2;
+  const holdBuckets: Array<Array<{ x: number; y: number; z: number }>> = Array.from(
+    { length: holdBucketCount },
+    () => [],
+  );
 
   const holdsInstanced = new THREE.InstancedMesh(holdGeo, holdMat, holdTransforms.length);
   holdsInstanced.castShadow = false;
   holdsInstanced.receiveShadow = false;
   for (let i = 0; i < holdTransforms.length; i++) {
     const h = holdTransforms[i];
-    dummy.position.set(h.x, h.y, 0.06);
+    dummy.position.set(h.x, h.y, h.z);
     dummy.rotation.set(0, 0, h.rz);
     dummy.scale.set(h.sx, h.sy, 0.55);
     dummy.updateMatrix();
     holdsInstanced.setMatrixAt(i, dummy.matrix);
     tmpColor.setHex(h.colorHex);
     holdsInstanced.setColorAt(i, tmpColor);
+
+    const bIdx = Math.max(0, Math.min(holdBucketCount - 1, Math.floor(h.y)));
+    holdBuckets[bIdx].push({ x: h.x, y: h.y, z: h.z + 0.045 });
   }
   holdsInstanced.instanceMatrix.needsUpdate = true;
   if (holdsInstanced.instanceColor) holdsInstanced.instanceColor.needsUpdate = true;
@@ -614,6 +631,28 @@ export async function buildWorld(
   return {
     gradientMap,
     finishTape,
+    findNearestHold(x: number, y: number, maxDist: number, out: THREE.Vector3): boolean {
+      const maxDistSq = maxDist * maxDist;
+      const minB = Math.max(0, Math.floor(y - maxDist));
+      const maxB = Math.min(holdBucketCount - 1, Math.floor(y + maxDist));
+      let bestDistSq = maxDistSq;
+      let found = false;
+      for (let b = minB; b <= maxB; b++) {
+        const bucket = holdBuckets[b];
+        for (let i = 0; i < bucket.length; i++) {
+          const h = bucket[i];
+          const dx = h.x - x;
+          const dy = h.y - y;
+          const dSq = dx * dx + dy * dy;
+          if (dSq < bestDistSq) {
+            bestDistSq = dSq;
+            out.set(h.x, h.y, h.z);
+            found = true;
+          }
+        }
+      }
+      return found;
+    },
     updateSunFocus(focusY: number) {
       // Snap shadow light target in 0.5m steps to avoid shadow shimmering while keeping frustum tight
       const clampedY = Math.max(0, Math.min(CLIFF_CONSTANTS.SUMMIT_HEIGHT + 2, focusY));

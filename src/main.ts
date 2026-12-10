@@ -200,6 +200,7 @@ class SummitStarGame {
     ]);
 
     this.scene.add(this.climber.group);
+    this.climber.attachEffects(this.scene, this.world.findNearestHold);
     this.resetToTitlePose();
     this.updateAvatarUi();
     this.ready = true;
@@ -638,6 +639,7 @@ class SummitStarGame {
     this.dodgeCooldown = 0;
     this.climber.setHitFlash(0);
     this.climber.setBlinkVisible(true);
+    this.climber.clearEffects();
     this.climber.group.position.set(this.playerX, this.playerY, this.playerZ);
     this.climber.resetPoseRotation(Math.PI, 'title');
     if (this.world) {
@@ -699,6 +701,7 @@ class SummitStarGame {
 
     this.climber.setHitFlash(0);
     this.climber.setBlinkVisible(true);
+    this.climber.clearEffects();
     this.climber.resetPoseRotation(0, 'climbing');
     this.climber.group.position.set(this.playerX, this.playerY, this.playerZ);
 
