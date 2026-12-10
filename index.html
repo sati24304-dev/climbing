@@ -1,0 +1,1420 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>サミット・スター・アセント | Summit Star Ascent</title>
+  <script src="https://www.gstatic.com/pillowfort/storage/v1.js" crossorigin="anonymous"></script>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/",
+      "@dimforge/rapier3d-compat": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs"
+    }
+  }
+  </script>
+  <script src="https://www.gstatic.com/pillowfort/touch-gamepad/v1.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'LilitaOne';
+      src: url('assets/fonts/LilitaOne-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --pink: #ff2a85;
+      --pink-dark: #c91262;
+      --cyan: #00d4ff;
+      --cyan-dark: #0095c7;
+      --gold: #ffd426;
+      --lime: #a6f72e;
+      --ink: #161b33;
+      --cream: #fffdf7;
+      --danger: #ff2b4a;
+      --font-jp: 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Meiryo', 'Noto Sans JP', sans-serif;
+      --font-display: 'LilitaOne', var(--font-jp);
+      --font-mono: 'SpaceMono', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #38bdf8;
+      font-family: var(--font-jp);
+      color: var(--ink);
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100vw;
+      height: 100dvh;
+      touch-action: none;
+    }
+
+    /* Overlay container */
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .screen {
+      position: absolute;
+      inset: 0;
+      display: none;
+      pointer-events: none;
+    }
+    .screen.active {
+      display: flex;
+    }
+
+    /* ================= TITLE SCREEN (Commercial Arcade Style) ================= */
+    #screen-title {
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      padding: clamp(10px, 2.2vh, 22px) clamp(12px, 2.5vw, 24px);
+      background:
+        radial-gradient(circle at 50% 18%, rgba(255, 255, 255, 0.22) 0%, transparent 48%),
+        linear-gradient(
+          180deg,
+          rgba(14, 165, 233, 0.24) 0%,
+          rgba(255, 255, 255, 0.02) 44%,
+          rgba(22, 27, 51, 0.50) 100%
+        );
+    }
+
+    .title-top-bar {
+      position: absolute;
+      top: clamp(10px, 2vh, 18px);
+      right: clamp(10px, 2vw, 20px);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .cam-toggle-btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 3px solid var(--ink);
+      border-radius: 999px;
+      background: linear-gradient(180deg, #ffffff 0%, #e0f2fe 100%);
+      color: var(--ink);
+      font-family: var(--font-jp);
+      font-size: clamp(12px, 1.45vw, 14px);
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      padding: 7px 16px;
+      cursor: pointer;
+      box-shadow: 0 4px 0 var(--ink), 0 8px 16px rgba(22, 27, 51, 0.28);
+      transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .cam-toggle-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 0 var(--ink), 0 10px 20px rgba(22, 27, 51, 0.34);
+    }
+
+    .cam-toggle-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 var(--ink);
+    }
+
+    .cam-toggle-btn.active-cam {
+      background: linear-gradient(180deg, #fff59d 0%, var(--gold) 60%, #f59e0b 100%);
+      border-color: var(--ink);
+      color: var(--ink);
+      box-shadow: 0 4px 0 var(--ink), 0 0 0 2px rgba(255, 255, 255, 0.85), 0 8px 18px rgba(255, 212, 38, 0.45);
+    }
+
+    .poster-header {
+      position: relative;
+      text-align: center;
+      pointer-events: none;
+      margin-top: clamp(2px, 0.8vh, 8px);
+      width: min(92vw, 660px);
+      animation: floatTitle 3.4s ease-in-out infinite;
+      filter: drop-shadow(0 10px 18px rgba(22, 27, 51, 0.34));
+    }
+
+    .title-logo-svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      overflow: visible;
+    }
+
+    .logo-sparkle {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: sparkleTwinkle 2.4s ease-in-out infinite;
+    }
+    .logo-sparkle.s2 { animation-delay: 0.6s; }
+    .logo-sparkle.s3 { animation-delay: 1.2s; }
+    .logo-sparkle.s4 { animation-delay: 1.8s; }
+
+    @keyframes sparkleTwinkle {
+      0%, 100% { transform: scale(0.82) rotate(0deg); opacity: 0.78; }
+      50% { transform: scale(1.18) rotate(16deg); opacity: 1; }
+    }
+
+    @keyframes floatTitle {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-5px); }
+    }
+
+    .poster-bottom {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      pointer-events: auto;
+    }
+
+    .diff-label {
+      font-size: 13px;
+      font-weight: 900;
+      color: #ffffff;
+      letter-spacing: 0.14em;
+      background: linear-gradient(90deg, var(--ink) 0%, #263159 50%, var(--ink) 100%);
+      padding: 4px 18px;
+      border-radius: 999px;
+      border: 2px solid var(--gold);
+      box-shadow: 0 3px 0 rgba(0, 0, 0, 0.4);
+    }
+
+    .difficulty-grid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: clamp(8px, 1.5vw, 14px);
+    }
+
+    .diff-card {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.94) 100%);
+      border: 3px solid var(--ink);
+      border-radius: 16px;
+      padding: clamp(11px, 1.6vh, 15px) 10px clamp(9px, 1.3vh, 13px);
+      text-align: center;
+      cursor: pointer;
+      box-shadow: 0 5px 0 var(--ink), 0 8px 18px rgba(22, 27, 51, 0.22);
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+      font-family: var(--font-jp);
+      color: var(--ink);
+    }
+
+    .diff-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 5px;
+      background: var(--cyan);
+    }
+    .diff-card[data-diff="easy"]::before {
+      background: linear-gradient(90deg, #22c55e, #00d4ff);
+    }
+    .diff-card[data-diff="normal"]::before {
+      background: linear-gradient(90deg, #ffd426, #ff2a85);
+    }
+    .diff-card[data-diff="hard"]::before {
+      background: linear-gradient(90deg, #ff2b4a, #a855f7);
+    }
+
+    .diff-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 7px 0 var(--ink), 0 12px 22px rgba(22, 27, 51, 0.28);
+    }
+
+    .diff-card.selected {
+      background: linear-gradient(180deg, #fffbeb 0%, #ffffff 100%);
+      border-color: var(--pink);
+      box-shadow: 0 5px 0 var(--pink-dark), 0 0 0 3px #ffffff, 0 10px 24px rgba(255, 42, 133, 0.35);
+      transform: translateY(-3px);
+    }
+
+    .diff-stars {
+      font-size: clamp(13px, 1.6vw, 16px);
+      color: #f59e0b;
+      letter-spacing: 2px;
+      margin-bottom: 2px;
+      text-shadow: 0 1px 0 rgba(22, 27, 51, 0.25);
+    }
+
+    .diff-name {
+      font-size: clamp(16px, 2.2vw, 21px);
+      font-weight: 900;
+      line-height: 1.2;
+    }
+
+    .diff-desc {
+      font-size: clamp(11px, 1.3vw, 12px);
+      font-weight: 700;
+      color: #475569;
+      margin-top: 3px;
+      line-height: 1.3;
+    }
+
+    .diff-best {
+      margin-top: 6px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--cyan-dark);
+      background: rgba(0, 212, 255, 0.14);
+      border-radius: 6px;
+      padding: 2px 7px;
+      display: inline-block;
+    }
+
+    .start-row {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .btn-primary {
+      position: relative;
+      overflow: hidden;
+      appearance: none;
+      border: 4px solid var(--ink);
+      border-radius: 999px;
+      background: linear-gradient(180deg, #ff6db0 0%, var(--pink) 50%, var(--pink-dark) 100%);
+      color: #ffffff;
+      font-family: var(--font-jp);
+      font-size: clamp(20px, 2.8vw, 26px);
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      padding: 12px 48px;
+      cursor: pointer;
+      box-shadow:
+        inset 0 3px 0 rgba(255, 255, 255, 0.45),
+        0 6px 0 var(--ink),
+        0 12px 26px rgba(255, 42, 133, 0.45);
+      text-shadow: 0 2px 0 var(--ink);
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+
+    .btn-primary::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -60%;
+      width: 40%;
+      height: 100%;
+      background: linear-gradient(105deg, transparent 0%, rgba(255, 255, 255, 0.38) 50%, transparent 100%);
+      transform: skewX(-20deg);
+      animation: btnShine 3.2s ease-in-out infinite;
+      pointer-events: none;
+    }
+
+    @keyframes btnShine {
+      0%, 62% { left: -60%; }
+      100% { left: 135%; }
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow:
+        inset 0 3px 0 rgba(255, 255, 255, 0.55),
+        0 8px 0 var(--ink),
+        0 14px 30px rgba(255, 42, 133, 0.55);
+    }
+
+    .btn-primary:active {
+      transform: translateY(3px);
+      box-shadow: 0 3px 0 var(--ink);
+    }
+
+    .btn-secondary {
+      appearance: none;
+      border: 3px solid var(--ink);
+      border-radius: 999px;
+      background: linear-gradient(180deg, #ffffff 0%, #e0f2fe 100%);
+      color: var(--ink);
+      font-family: var(--font-jp);
+      font-size: clamp(15px, 2vw, 18px);
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      padding: 10px 28px;
+      cursor: pointer;
+      box-shadow: 0 4px 0 var(--ink);
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+
+    .btn-secondary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 0 var(--ink);
+    }
+
+    .btn-secondary:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 var(--ink);
+    }
+
+    .controls-hint {
+      font-size: clamp(11px, 1.3vw, 13px);
+      font-weight: 700;
+      color: #ffffff;
+      background: rgba(22, 27, 51, 0.78);
+      padding: 5px 14px;
+      border-radius: 999px;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      text-align: center;
+    }
+
+    /* ================= GAMEPLAY HUD ================= */
+    #screen-hud {
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 14px 16px;
+    }
+
+    .hud-top {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: start;
+      gap: 10px;
+    }
+
+    .hud-left {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+    }
+
+    .hearts-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(22, 27, 51, 0.84);
+      border: 3px solid #ffffff;
+      border-radius: 999px;
+      padding: 5px 12px;
+      box-shadow: 0 4px 0 rgba(22, 27, 51, 0.5);
+    }
+
+    .heart {
+      width: 24px;
+      height: 24px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      color: var(--pink);
+      text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
+      transition: transform 0.2s ease, opacity 0.2s ease;
+    }
+
+    .heart.lost {
+      color: #475569;
+      opacity: 0.45;
+      transform: scale(0.8);
+    }
+
+    .hud-diff-pill {
+      font-size: 12px;
+      font-weight: 900;
+      color: var(--ink);
+      background: var(--gold);
+      border: 2px solid var(--ink);
+      border-radius: 999px;
+      padding: 2px 10px;
+      box-shadow: 0 2px 0 var(--ink);
+    }
+
+    .hud-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .timer-box {
+      background: rgba(22, 27, 51, 0.86);
+      border: 3px solid var(--cyan);
+      border-radius: 14px;
+      padding: 4px 16px;
+      text-align: center;
+      box-shadow: 0 4px 0 rgba(22, 27, 51, 0.5);
+    }
+
+    .timer-value {
+      font-family: var(--font-mono);
+      font-size: clamp(18px, 2.6vw, 26px);
+      font-weight: 700;
+      color: #ffffff;
+      letter-spacing: 0.04em;
+      line-height: 1.1;
+    }
+
+    .hud-sub-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .altitude-pill {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--gold);
+      background: rgba(22, 27, 51, 0.8);
+      padding: 2px 10px;
+      border-radius: 999px;
+      border: 2px solid rgba(255, 212, 38, 0.55);
+    }
+
+    .score-pill {
+      font-family: var(--font-jp);
+      font-size: 12px;
+      font-weight: 900;
+      color: #ffffff;
+      background: rgba(22, 27, 51, 0.88);
+      padding: 2px 12px;
+      border-radius: 999px;
+      border: 2px solid var(--cyan);
+      box-shadow: 0 2px 0 rgba(22, 27, 51, 0.45);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: transform 0.14s ease;
+    }
+
+    .score-pill-val {
+      font-family: var(--font-mono);
+      color: var(--gold);
+      font-size: 13px;
+    }
+
+    .score-pill.bump {
+      transform: scale(1.16);
+    }
+
+    #score-popups {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 12;
+      overflow: hidden;
+    }
+
+    .floating-score {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      font-family: var(--font-display);
+      font-size: 24px;
+      font-weight: 900;
+      color: var(--gold);
+      -webkit-text-stroke: 2px var(--ink);
+      paint-order: stroke fill;
+      text-shadow: 0 3px 0 var(--ink), 0 6px 12px rgba(0, 0, 0, 0.35);
+      white-space: nowrap;
+      pointer-events: none;
+      animation: floatScoreUp 0.82s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes floatScoreUp {
+      0% {
+        opacity: 0;
+        transform: translate(-50%, -30%) scale(0.6);
+      }
+      18% {
+        opacity: 1;
+        transform: translate(-50%, -55%) scale(1.15);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -145%) scale(0.95);
+      }
+    }
+
+    .hud-right {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .icon-btn {
+      appearance: none;
+      border: 3px solid var(--ink);
+      border-radius: 12px;
+      background: rgba(255, 253, 247, 0.94);
+      color: var(--ink);
+      font-family: var(--font-jp);
+      font-size: 13px;
+      font-weight: 900;
+      padding: 6px 12px;
+      cursor: pointer;
+      box-shadow: 0 3px 0 var(--ink);
+      transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .icon-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 var(--ink);
+    }
+
+    .icon-btn.cam-btn.active-cam {
+      background: linear-gradient(180deg, #fff59d 0%, var(--gold) 100%);
+      border-color: var(--ink);
+      box-shadow: 0 3px 0 var(--ink), 0 0 0 2px rgba(255, 255, 255, 0.8);
+    }
+
+    /* Right-side vertical altitude progress gauge */
+    .alt-gauge {
+      position: fixed;
+      right: 16px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 24px;
+      height: clamp(160px, 42vh, 280px);
+      background: rgba(22, 27, 51, 0.78);
+      border: 3px solid #ffffff;
+      border-radius: 999px;
+      padding: 4px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+      pointer-events: none;
+    }
+
+    .alt-gauge-flag {
+      position: absolute;
+      top: -24px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 16px;
+      text-shadow: 0 2px 0 var(--ink);
+    }
+
+    .alt-gauge-fill {
+      width: 100%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(180deg, var(--gold) 0%, var(--pink) 55%, var(--cyan) 100%);
+      transform-origin: bottom center;
+      transform: scaleY(0);
+      will-change: transform;
+    }
+
+    .alt-gauge-marker {
+      position: absolute;
+      left: 50%;
+      bottom: 4px;
+      transform: translate(-50%, 50%);
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--gold);
+      border: 2px solid var(--ink);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 900;
+      color: var(--ink);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+    }
+
+    /* Danger flash vignette on damage */
+    #damage-flash {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(circle, transparent 45%, rgba(255, 36, 72, 0.65) 100%);
+      opacity: 0;
+      transition: opacity 0.12s ease-out;
+      z-index: 9;
+    }
+
+    /* Dodge readiness pill (top-left under difficulty) */
+    .dodge-pill {
+      font-size: 11px;
+      font-weight: 900;
+      color: #ffffff;
+      background: rgba(0, 149, 199, 0.88);
+      border: 2px solid #ffffff;
+      border-radius: 999px;
+      padding: 2px 10px;
+      box-shadow: 0 2px 0 rgba(22, 27, 51, 0.45);
+      transition: opacity 0.15s ease;
+    }
+    .dodge-pill.cooling {
+      background: rgba(71, 85, 105, 0.78);
+      opacity: 0.72;
+    }
+
+    /* ================= RESULT & PAUSE MODAL OVERLAYS ================= */
+    .modal-screen {
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(22, 27, 51, 0.36);
+      pointer-events: auto;
+    }
+
+    /* Keep summit clear overlay positioned lower/compact so jumping climber & panoramic vista shine! */
+    #screen-clear {
+      align-items: flex-end;
+      justify-content: center;
+      padding: 14px 16px clamp(12px, 2.5vh, 22px);
+      background:
+        radial-gradient(circle at 50% 24%, rgba(255, 212, 38, 0.14) 0%, transparent 52%),
+        linear-gradient(180deg, rgba(14, 165, 233, 0.0) 0%, rgba(22, 27, 51, 0.34) 100%);
+      pointer-events: auto;
+    }
+
+    #summit-flash {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 42%, rgba(255, 253, 224, 0.92) 0%, rgba(255, 42, 133, 0.35) 60%, rgba(0, 212, 255, 0.25) 100%);
+      opacity: 0;
+      transition: opacity 0.65s ease-out;
+      z-index: 9;
+    }
+
+    #screen-clear .result-card {
+      max-width: 650px;
+      padding: 14px 20px;
+      border-color: var(--ink);
+      box-shadow:
+        0 8px 0 var(--ink),
+        0 0 0 3px var(--gold),
+        0 0 28px rgba(255, 42, 133, 0.35),
+        0 18px 40px rgba(0, 0, 0, 0.38);
+    }
+
+    #screen-clear .result-tag.clear {
+      background: linear-gradient(90deg, #ff5ca8 0%, var(--gold) 50%, #38bdf8 100%);
+      color: var(--ink);
+      box-shadow: 0 2px 0 var(--ink), 0 0 14px rgba(255, 212, 38, 0.65);
+    }
+
+    #screen-clear .result-heading {
+      margin: 2px 0 8px;
+      font-size: clamp(20px, 3vw, 26px);
+    }
+
+    #screen-clear .stats-grid {
+      grid-template-columns: 1.45fr 1.1fr 0.85fr 0.9fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    #screen-clear .stat-box.highlight,
+    #screen-clear .stat-box.score-box {
+      grid-column: auto;
+    }
+
+    .stat-box.score-box {
+      background: linear-gradient(180deg, #e0f7ff 0%, #cffafe 100%);
+      border: 3px solid var(--cyan);
+    }
+
+    #screen-clear .stat-box {
+      padding: 6px 8px;
+    }
+
+    #screen-clear .stat-value {
+      font-size: clamp(18px, 2.4vw, 24px);
+    }
+
+    .result-card {
+      pointer-events: auto;
+      width: 100%;
+      max-width: 480px;
+      background: rgba(255, 253, 247, 0.96);
+      border: 4px solid var(--ink);
+      border-radius: 24px;
+      padding: clamp(18px, 3vh, 26px) clamp(18px, 3vw, 28px);
+      text-align: center;
+      box-shadow: 0 8px 0 var(--ink), 0 18px 40px rgba(0, 0, 0, 0.38);
+    }
+
+    .result-tag {
+      display: inline-block;
+      font-family: var(--font-display);
+      font-size: 14px;
+      letter-spacing: 0.12em;
+      padding: 4px 16px;
+      border-radius: 999px;
+      border: 3px solid var(--ink);
+      margin-bottom: 6px;
+    }
+
+    .result-tag.clear {
+      background: var(--gold);
+      color: var(--ink);
+    }
+
+    .result-tag.fail {
+      background: var(--danger);
+      color: #ffffff;
+    }
+
+    .result-heading {
+      margin: 2px 0 14px;
+      font-size: clamp(24px, 3.8vw, 34px);
+      font-weight: 900;
+      color: var(--ink);
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .stat-box {
+      background: #f1f5f9;
+      border: 2px solid #cbd5e1;
+      border-radius: 14px;
+      padding: 10px 8px;
+    }
+
+    .stat-box.highlight {
+      grid-column: 1 / -1;
+      background: linear-gradient(180deg, #fff9d6 0%, #fef3c7 100%);
+      border: 3px solid var(--gold);
+    }
+
+    .stat-label {
+      font-size: 12px;
+      font-weight: 800;
+      color: #475569;
+    }
+
+    .stat-value {
+      font-family: var(--font-mono);
+      font-size: clamp(22px, 3.4vw, 32px);
+      font-weight: 700;
+      color: var(--ink);
+      margin-top: 2px;
+    }
+
+    .stat-value.small {
+      font-family: var(--font-jp);
+      font-size: 18px;
+      font-weight: 900;
+    }
+
+    .new-record-badge {
+      display: inline-block;
+      margin-left: 8px;
+      background: var(--pink);
+      color: #ffffff;
+      font-family: var(--font-jp);
+      font-size: 11px;
+      font-weight: 900;
+      padding: 2px 8px;
+      border-radius: 999px;
+      vertical-align: middle;
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .btn-group .btn-primary {
+      font-size: 17px;
+      padding: 10px 24px;
+    }
+
+    .avatar-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .btn-avatar {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 3px solid var(--ink);
+      border-radius: 999px;
+      background: linear-gradient(180deg, #e0f7ff 0%, #bae6fd 100%);
+      color: var(--ink);
+      font-family: var(--font-jp);
+      font-size: clamp(12px, 1.5vw, 14px);
+      font-weight: 900;
+      padding: 6px 16px;
+      cursor: pointer;
+      box-shadow: 0 3px 0 var(--ink);
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+
+    .btn-avatar:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 5px 0 var(--ink);
+    }
+
+    .btn-avatar:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 var(--ink);
+    }
+
+    .btn-avatar.reset {
+      background: linear-gradient(180deg, #fff1f2 0%, #fecdd3 100%);
+    }
+
+    .avatar-status {
+      font-size: clamp(11px, 1.3vw, 12px);
+      font-weight: 800;
+      color: #ffffff;
+      background: rgba(22, 27, 51, 0.78);
+      border: 2px solid var(--cyan);
+      border-radius: 999px;
+      padding: 4px 12px;
+      max-width: 240px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Drag-and-drop full-screen overlay */
+    #drop-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(22, 27, 51, 0.72);
+      pointer-events: none;
+      padding: 24px;
+    }
+
+    #drop-overlay.active {
+      display: flex;
+    }
+
+    .drop-frame {
+      border: 4px dashed var(--cyan);
+      border-radius: 28px;
+      background: rgba(22, 27, 51, 0.88);
+      padding: 36px 44px;
+      text-align: center;
+      color: #ffffff;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    .drop-title {
+      font-size: clamp(20px, 3vw, 28px);
+      font-weight: 900;
+      color: var(--gold);
+      margin-bottom: 8px;
+    }
+
+    .drop-sub {
+      font-size: clamp(13px, 1.8vw, 16px);
+      font-weight: 700;
+      color: #e0f2fe;
+    }
+
+    /* Model loading overlay */
+    #avatar-loading-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(22, 27, 51, 0.72);
+      pointer-events: auto;
+      padding: 24px;
+    }
+
+    #avatar-loading-overlay.active {
+      display: flex;
+    }
+
+    .loading-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      border: 4px solid var(--cyan);
+      border-radius: 24px;
+      background: rgba(22, 27, 51, 0.94);
+      padding: 26px 38px;
+      text-align: center;
+      color: #ffffff;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    }
+
+    .loading-spinner {
+      width: 44px;
+      height: 44px;
+      border: 5px solid rgba(0, 212, 255, 0.28);
+      border-top-color: var(--gold);
+      border-radius: 50%;
+      animation: avatarSpin 0.8s linear infinite;
+    }
+
+    @keyframes avatarSpin {
+      to { transform: rotate(360deg); }
+    }
+
+    .loading-text {
+      font-size: clamp(16px, 2.2vw, 20px);
+      font-weight: 900;
+      color: var(--gold);
+      letter-spacing: 0.05em;
+    }
+
+    /* Toast notification */
+    #avatar-toast {
+      position: fixed;
+      top: 64px;
+      right: 18px;
+      transform: translateY(-10px);
+      z-index: 65;
+      background: rgba(22, 27, 51, 0.94);
+      color: #ffffff;
+      border: 3px solid var(--cyan);
+      border-radius: 999px;
+      padding: 7px 18px;
+      font-size: 13px;
+      font-weight: 900;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    #avatar-toast.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    #avatar-toast.error {
+      border-color: var(--danger);
+      background: rgba(127, 29, 29, 0.95);
+    }
+
+    @media (max-width: 600px) {
+      .title-top-bar {
+        top: 8px;
+        right: 8px;
+      }
+      .cam-toggle-btn {
+        font-size: 11px;
+        padding: 5px 11px;
+      }
+      .poster-header {
+        margin-top: 30px;
+        width: min(96vw, 520px);
+      }
+      .difficulty-grid {
+        gap: 6px;
+      }
+      .diff-card {
+        padding: 8px 6px;
+      }
+      .diff-desc {
+        display: none;
+      }
+      .icon-btn {
+        font-size: 11px;
+        padding: 5px 8px;
+      }
+      .alt-gauge {
+        right: 10px;
+        width: 20px;
+      }
+      #screen-clear .stats-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-height: 520px) {
+      #screen-title {
+        padding: 6px 14px;
+      }
+      .title-top-bar {
+        top: 6px;
+        right: 10px;
+      }
+      .cam-toggle-btn {
+        font-size: 11px;
+        padding: 4px 10px;
+      }
+      .poster-header {
+        margin-top: 0;
+        width: min(56vw, 400px);
+      }
+      .poster-bottom {
+        gap: 6px;
+      }
+      .diff-label {
+        font-size: 11px;
+        padding: 2px 10px;
+      }
+      .diff-card {
+        padding: 6px 8px;
+        border-radius: 12px;
+      }
+      .diff-stars {
+        font-size: 11px;
+        margin-bottom: 0;
+      }
+      .diff-name {
+        font-size: 15px;
+      }
+      .diff-desc {
+        display: none;
+      }
+      .diff-best {
+        margin-top: 2px;
+        font-size: 10px;
+      }
+      .start-row {
+        flex-direction: row;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 8px;
+      }
+      .btn-primary {
+        font-size: 17px;
+        padding: 7px 26px;
+      }
+      .controls-hint {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+  <div id="damage-flash"></div>
+  <div id="summit-flash"></div>
+  <div id="score-popups" aria-hidden="true"></div>
+  <input type="file" id="avatar-file-input" accept=".vrm" style="display:none;">
+  <div id="drop-overlay" aria-hidden="true">
+    <div class="drop-frame">
+      <div class="drop-title">ここに .vrm ファイルをドロップ！</div>
+      <div class="drop-sub">VRM（0.0）モデルをドロップしてアバター変更できます</div>
+    </div>
+  </div>
+  <div id="avatar-loading-overlay" role="status" aria-live="assertive" aria-hidden="true">
+    <div class="loading-card">
+      <div class="loading-spinner"></div>
+      <div class="loading-text" id="avatar-loading-text">モデルを読み込み中...</div>
+    </div>
+  </div>
+  <div id="avatar-toast" role="status" aria-live="polite"></div>
+
+  <div id="ui-layer">
+    <!-- TITLE SCREEN -->
+    <section id="screen-title" class="screen active">
+      <div class="title-top-bar">
+        <button type="button" id="btn-cam-title" class="cam-toggle-btn" title="カメラ視点を切替 [C]" aria-pressed="false">📷 視点：標準視点</button>
+      </div>
+
+      <div class="poster-header">
+        <svg class="title-logo-svg" viewBox="0 0 820 245" role="img" aria-label="サミット・スター・アセント Summit Star Ascent">
+          <defs>
+            <linearGradient id="logoPinkGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#fff0f7" />
+              <stop offset="28%" stop-color="#ff5ca8" />
+              <stop offset="68%" stop-color="#ff1f7d" />
+              <stop offset="100%" stop-color="#b80d57" />
+            </linearGradient>
+            <linearGradient id="logoCyanGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#ffffff" />
+              <stop offset="32%" stop-color="#7ef2ff" />
+              <stop offset="72%" stop-color="#00c4f5" />
+              <stop offset="100%" stop-color="#0284c7" />
+            </linearGradient>
+            <linearGradient id="logoGoldGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#fffce0" />
+              <stop offset="45%" stop-color="#ffd426" />
+              <stop offset="100%" stop-color="#f59e0b" />
+            </linearGradient>
+            <linearGradient id="wingPink" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#ff2a85" />
+              <stop offset="50%" stop-color="#ff6bb0" />
+              <stop offset="100%" stop-color="#ffd426" />
+            </linearGradient>
+            <linearGradient id="wingCyan" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#00d4ff" />
+              <stop offset="55%" stop-color="#7ef2ff" />
+              <stop offset="100%" stop-color="#ffffff" />
+            </linearGradient>
+            <linearGradient id="peakGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#ffffff" />
+              <stop offset="42%" stop-color="#38bdf8" />
+              <stop offset="100%" stop-color="#1e3a8a" />
+            </linearGradient>
+            <linearGradient id="ribbonNavy" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#293566" />
+              <stop offset="100%" stop-color="#11162b" />
+            </linearGradient>
+          </defs>
+
+          <!-- Dynamic Wing & Speed Ribbon Backdrop -->
+          <g opacity="0.96">
+            <path d="M48 134 L218 76 L248 112 L94 152 Z" fill="url(#wingCyan)" stroke="#161b33" stroke-width="6" stroke-linejoin="round" />
+            <path d="M772 108 L602 68 L576 106 L728 132 Z" fill="url(#wingCyan)" stroke="#161b33" stroke-width="6" stroke-linejoin="round" />
+            <path d="M76 168 L234 128 L252 158 L126 184 Z" fill="url(#wingPink)" stroke="#161b33" stroke-width="6" stroke-linejoin="round" />
+            <path d="M744 150 L586 120 L568 152 L696 172 Z" fill="url(#wingPink)" stroke="#161b33" stroke-width="6" stroke-linejoin="round" />
+          </g>
+
+          <!-- Stylized Crystal Summit Crest & Crown Star -->
+          <g>
+            <polygon points="410,10 478,92 342,92" fill="url(#peakGrad)" stroke="#161b33" stroke-width="6" stroke-linejoin="round" />
+            <polygon points="410,16 436,52 410,44 384,52" fill="#ffffff" opacity="0.88" />
+            <polygon points="410,2 416,16 431,17 419,26 423,41 410,32 397,41 401,26 389,17 404,16" fill="url(#logoGoldGrad)" stroke="#161b33" stroke-width="4" stroke-linejoin="round" />
+          </g>
+
+          <!-- Top Arcade Badge Plate -->
+          <g transform="rotate(-1.8 410 54)">
+            <rect x="248" y="38" width="324" height="28" rx="14" fill="url(#logoGoldGrad)" stroke="#161b33" stroke-width="4.5" />
+            <rect x="255" y="42" width="310" height="8" rx="4" fill="#ffffff" opacity="0.45" />
+            <text x="410" y="57" text-anchor="middle" font-family="'LilitaOne', sans-serif" font-size="14.5" letter-spacing="2.4" fill="#161b33">★ VERTICAL CLIFF CHALLENGE ★</text>
+          </g>
+
+          <!-- Main Japanese Title Line 1: サミット★スター (Multi-pass 3D Extruded Commercial Lockup) -->
+          <g transform="rotate(-2.2 410 124)">
+            <!-- Deep 3D Extrusion Shadow -->
+            <text x="410" y="135" text-anchor="middle" font-family="'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Meiryo', 'Noto Sans JP', sans-serif" font-weight="900" font-size="60" letter-spacing="2" fill="#161b33" stroke="#161b33" stroke-width="18" stroke-linejoin="round" paint-order="stroke fill">サミット★スター</text>
+            <!-- Outer Navy Ink Outline -->
+            <text x="410" y="126" text-anchor="middle" font-family="'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Meiryo', 'Noto Sans JP', sans-serif" font-weight="900" font-size="60" letter-spacing="2" fill="#ffffff" stroke="#161b33" stroke-width="16" stroke-linejoin="round" paint-order="stroke fill">サミット★スター</text>
+            <!-- Crisp White Sticker Rim -->
+            <text x="410" y="126" text-anchor="middle" font-family="'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Meiryo', 'Noto Sans JP', sans-serif" font-weight="900" font-size="60" letter-spacing="2" fill="url(#logoPinkGrad)" stroke="#ffffff" stroke-width="7" stroke-linejoin="round" paint-order="stroke fill">サミット<tspan fill="url(#logoGoldGrad)">★</tspan>スター</text>
+          </g>
+
+          <!-- Main Japanese Title Line 2: アセント -->
+          <g transform="rotate(-2.2 410 182)">
+            <!-- Flanking Gold Stars -->
+            <polygon points="248,162 253,171 263,172 255,179 257,189 248,184 239,189 241,179 233,172 243,171" fill="url(#logoGoldGrad)" stroke="#161b33" stroke-width="3.5" stroke-linejoin="round" />
+            <polygon points="572,162 577,171 587,172 579,179 581,189 572,184 563,189 565,179 557,172 567,171" fill="url(#logoGoldGrad)" stroke="#161b33" stroke-width="3.5" stroke-linejoin="round" />
+            <!-- 3D Extrusion Shadow -->
+            <text x="410" y="191" text-anchor="middle" font-family="'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Meiryo', 'Noto Sans JP', sans-serif" font-weight="900" font-size="48" letter-spacing="8" fill="#161b33" stroke="#161b33" stroke-width="16" stroke-linejoin="round" paint-order="stroke fill">アセント</text>
+            <!-- Outer Navy Ink Outline -->
+            <text x="410" y="183" text-anchor="middle" font-family="'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Meiryo', 'Noto Sans JP', sans-serif" font-weight="900" font-size="48" letter-spacing="8" fill="#ffffff" stroke="#161b33" stroke-width="14" stroke-linejoin="round" paint-order="stroke fill">アセント</text>
+            <!-- White Sticker Rim + Electric Cyan Gradient -->
+            <text x="410" y="183" text-anchor="middle" font-family="'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Meiryo', 'Noto Sans JP', sans-serif" font-weight="900" font-size="48" letter-spacing="8" fill="url(#logoCyanGrad)" stroke="#ffffff" stroke-width="6.5" stroke-linejoin="round" paint-order="stroke fill">アセント</text>
+          </g>
+
+          <!-- Bottom Notched Metallic English Subtitle Ribbon -->
+          <g transform="rotate(-1.5 410 220)">
+            <polygon points="212,205 608,205 592,221 608,237 212,237 228,221" fill="url(#ribbonNavy)" stroke="#161b33" stroke-width="4.5" stroke-linejoin="round" />
+            <line x1="234" y1="210" x2="586" y2="210" stroke="#ffd426" stroke-width="2" opacity="0.85" />
+            <line x1="234" y1="232" x2="586" y2="232" stroke="#00d4ff" stroke-width="2" opacity="0.85" />
+            <text x="410" y="228" text-anchor="middle" font-family="'LilitaOne', sans-serif" font-size="21" letter-spacing="4" fill="url(#logoGoldGrad)" stroke="#161b33" stroke-width="3" paint-order="stroke fill">SUMMIT STAR ASCENT</text>
+          </g>
+
+          <!-- Animated 4-Point Sparkles -->
+          <path class="logo-sparkle s1" d="M108 58 L113 72 L127 77 L113 82 L108 96 L103 82 L89 77 L103 72 Z" fill="#ffffff" stroke="#161b33" stroke-width="2.5" />
+          <path class="logo-sparkle s2" d="M716 52 L721 66 L735 71 L721 76 L716 90 L711 76 L697 71 L711 66 Z" fill="#ffd426" stroke="#161b33" stroke-width="2.5" />
+          <path class="logo-sparkle s3" d="M158 178 L162 188 L172 192 L162 196 L158 206 L154 196 L144 192 L154 188 Z" fill="#7ef2ff" stroke="#161b33" stroke-width="2.5" />
+          <path class="logo-sparkle s4" d="M670 174 L674 184 L684 188 L674 192 L670 202 L666 192 L656 188 L666 184 Z" fill="#ff6bb0" stroke="#161b33" stroke-width="2.5" />
+        </svg>
+      </div>
+
+      <div class="poster-bottom">
+        <div class="diff-label">難易度を選択</div>
+        <div class="difficulty-grid" id="difficulty-grid">
+          <button type="button" class="diff-card" data-diff="easy">
+            <div class="diff-stars">★☆☆</div>
+            <div class="diff-name">かんたん</div>
+            <div class="diff-desc">予告長め・岩ゆっくり</div>
+            <div class="diff-best" id="best-easy">BEST --:--.--</div>
+          </button>
+          <button type="button" class="diff-card selected" data-diff="normal">
+            <div class="diff-stars">★★☆</div>
+            <div class="diff-name">ふつう</div>
+            <div class="diff-desc">標準スピード・本格クライム</div>
+            <div class="diff-best" id="best-normal">BEST --:--.--</div>
+          </button>
+          <button type="button" class="diff-card" data-diff="hard">
+            <div class="diff-stars">★★★</div>
+            <div class="diff-name">むずかしい</div>
+            <div class="diff-desc">高速落石・極限チャレンジ</div>
+            <div class="diff-best" id="best-hard">BEST --:--.--</div>
+          </button>
+        </div>
+
+        <div class="start-row">
+          <button type="button" id="btn-start" class="btn-primary" aria-label="Start">★ クライム開始！ ★</button>
+          <div class="avatar-toolbar">
+            <button type="button" id="btn-avatar-upload" class="btn-avatar">✨ アバター変更 (.vrm)</button>
+            <button type="button" id="btn-avatar-reset" class="btn-avatar reset" style="display:none;">デフォルトに戻す</button>
+            <span class="avatar-status" id="avatar-status-label">アバター：デフォルト</span>
+          </div>
+          <div class="controls-hint">WASD/矢印：登る・移動 ｜ Space/Shift：回避 ｜ C：視点切替 ｜ 宝石でスコアUP（2秒毎にモグラ出現！）</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- GAMEPLAY HUD -->
+    <section id="screen-hud" class="screen">
+      <div class="hud-top">
+        <div class="hud-left">
+          <div class="hearts-bar" id="hearts-bar" aria-label="残りライフ">
+            <span class="heart" data-idx="0">♥</span>
+            <span class="heart" data-idx="1">♥</span>
+            <span class="heart" data-idx="2">♥</span>
+          </div>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <span class="hud-diff-pill" id="hud-diff-label">ふつう</span>
+            <span class="dodge-pill" id="hud-dodge-pill">回避 OK [Space]</span>
+          </div>
+        </div>
+
+        <div class="hud-center">
+          <div class="timer-box">
+            <div class="timer-value" id="hud-timer">00:00.00</div>
+          </div>
+          <div class="hud-sub-row">
+            <div class="altitude-pill" id="hud-altitude">0.0m / 90m</div>
+            <div class="score-pill" id="hud-score-pill">
+              <span>💎 スコア</span>
+              <span class="score-pill-val" id="hud-score">0</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-right">
+          <button type="button" class="icon-btn cam-btn" id="btn-cam-hud" title="カメラ視点切替 [C]" aria-pressed="false">📷 標準</button>
+          <button type="button" class="icon-btn" id="btn-mute" title="音声切替">🔊 ON</button>
+          <button type="button" class="icon-btn" id="btn-pause" title="一時停止">⏸ 一時停止</button>
+        </div>
+      </div>
+
+      <div class="alt-gauge" aria-hidden="true">
+        <div class="alt-gauge-flag">🏁</div>
+        <div class="alt-gauge-fill" id="alt-gauge-fill"></div>
+        <div class="alt-gauge-marker" id="alt-gauge-marker">★</div>
+      </div>
+    </section>
+
+    <!-- PAUSE OVERLAY -->
+    <section id="screen-pause" class="screen modal-screen">
+      <div class="result-card">
+        <div class="result-tag clear">PAUSED</div>
+        <h2 class="result-heading">一時停止</h2>
+        <div class="btn-group">
+          <button type="button" id="btn-resume" class="btn-primary">つづける</button>
+          <button type="button" id="btn-pause-avatar" class="btn-secondary">アバター変更 (.vrm)</button>
+          <button type="button" id="btn-pause-title" class="btn-secondary">タイトルに戻る</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- CLEAR SCREEN (Positioned lower to showcase panoramic summit view) -->
+    <section id="screen-clear" class="screen">
+      <div class="result-card">
+        <div class="result-tag clear">★ ステージ・フィナーレ！ ★</div>
+        <h2 class="result-heading">山頂到達おめでとう！</h2>
+        <div class="stats-grid">
+          <div class="stat-box highlight">
+            <div class="stat-label">クリアタイム</div>
+            <div class="stat-value">
+              <span id="clear-time">00:00.00</span>
+              <span class="new-record-badge" id="clear-new-record" style="display:none;">NEW RECORD!</span>
+            </div>
+          </div>
+          <div class="stat-box score-box">
+            <div class="stat-label">💎 スコア</div>
+            <div class="stat-value" id="clear-score">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">難易度</div>
+            <div class="stat-value small" id="clear-diff">ふつう</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">残りライフ</div>
+            <div class="stat-value small" id="clear-lives">♥♥♥</div>
+          </div>
+        </div>
+        <div class="btn-group">
+          <button type="button" id="btn-clear-retry" class="btn-primary">もういちど挑戦</button>
+          <button type="button" id="btn-clear-title" class="btn-secondary">タイトルに戻る</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- GAME OVER SCREEN (3 Hits -> Fall) -->
+    <section id="screen-gameover" class="screen modal-screen">
+      <div class="result-card">
+        <div class="result-tag fail">FALL OUT</div>
+        <h2 class="result-heading">崖から転落…！</h2>
+        <div class="stats-grid">
+          <div class="stat-box score-box" style="grid-column: 1 / -1;">
+            <div class="stat-label">💎 スコア</div>
+            <div class="stat-value" id="go-score">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">到達高度</div>
+            <div class="stat-value small" id="go-altitude">0.0m / 90m</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">経過タイム</div>
+            <div class="stat-value small" id="go-time">00:00.00</div>
+          </div>
+        </div>
+        <div class="btn-group">
+          <button type="button" id="btn-go-retry" class="btn-primary">リトライ</button>
+          <button type="button" id="btn-go-title" class="btn-secondary">タイトルに戻る</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="dist/bundle.js"></script>
+</body>
+</html>
